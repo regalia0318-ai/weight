@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="体重記録">
+<title>体重記録</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: #0f1117;
+    color: #e8e6e1;
+    font-family: 'Georgia', 'Hiragino Mincho ProN', serif;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 32px 16px 48px;
+  }
+  .wrap { width: 100%; max-width: 400px; }
+
+  .header { text-align: center; margin-bottom: 28px; }
+  .header .sub { font-size: 11px; letter-spacing: .25em; color: #6b7280; text-transform: uppercase; margin-bottom: 6px; }
+  .header h1 { font-size: 28px; font-weight: 400; letter-spacing: -.02em; }
+  .header .goal { font-size: 12px; color: #6b7280; margin-top: 4px; }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .stat { background: #1a1d27; border: 1px solid #2a2d3a; border-radius: 12px; padding: 14px 8px; text-align: center; }
+  .stat .label { font-size: 10px; color: #6b7280; letter-spacing: .1em; margin-bottom: 6px; }
+  .stat .value { font-size: 22px; font-weight: 300; }
+  .stat .unit { font-size: 11px; margin-left: 2px; }
+
+  .progress-wrap { margin-bottom: 20px; }
+  .progress-head { display: flex; justify-content: space-between; font-size: 10px; color: #6b7280; margin-bottom: 6px; letter-spacing: .05em; }
+  .progress-bar { height: 6px; background: #1a1d27; border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #34d399); border-radius: 99px; transition: width .6s ease; }
+
+  .chart-wrap { background: #1a1d27; border: 1px solid #2a2d3a; border-radius: 14px; padding: 16px 8px 8px; margin-bottom: 20px; }
+  .chart-wrap .chart-label { font-size: 10px; color: #6b7280; letter-spacing: .1em; margin-bottom: 8px; padding-left: 8px; }
+
+  .input-wrap { background: #1a1d27; border: 1px solid #2a2d3a; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  .input-date { font-size: 11px; color: #6b7280; letter-spacing: .1em; margin-bottom: 12px; }
+  .input-row { display: flex; gap: 10px; }
+  .input-row input {
+    flex: 1; background: #0f1117; border: 1px solid #2a2d3a; border-radius: 8px;
+    color: #e8e6e1; font-size: 18px; padding: 10px 14px; outline: none;
+    font-family: inherit;
+  }
+  .input-row button {
+    background: #f59e0b; color: #0f1117; border: none; border-radius: 8px;
+    padding: 0 20px; font-size: 13px; font-weight: 600; cursor: pointer;
+    letter-spacing: .05em; transition: background .3s; white-space: nowrap;
+  }
+  .input-row button.saved { background: #34d399; }
+
+  .history-wrap { background: #1a1d27; border: 1px solid #2a2d3a; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  .history-wrap .section-label { font-size: 11px; color: #6b7280; letter-spacing: .1em; margin-bottom: 12px; }
+  .history-list { max-height: 200px; overflow-y: auto; }
+  .history-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #2a2d3a; }
+  .history-row:last-child { border-bottom: none; }
+  .h-date { font-size: 12px; color: #9ca3af; }
+  .h-weight { font-size: 16px; color: #e8e6e1; }
+  .h-diff { font-size: 12px; min-width: 48px; text-align: right; }
+  .h-del { background: none; border: none; color: #4b5563; cursor: pointer; font-size: 16px; padding: 0 4px; }
+
+  .tips-wrap { border: 1px solid #2a2d3a; border-radius: 14px; padding: 18px; background: linear-gradient(135deg, #1a1d27, #1e1a27); }
+  .tips-wrap .section-label { font-size: 11px; color: #6b7280; letter-spacing: .1em; margin-bottom: 12px; }
+  .tip { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #9ca3af; margin-bottom: 8px; line-height: 1.5; }
+  .tip-dot { color: #f59e0b; margin-top: 1px; }
+
+  .loading { text-align: center; padding: 20px; font-size: 12px; color: #6b7280; }
+  .sync-status { font-size: 10px; color: #6b7280; text-align: right; margin-bottom: 8px; letter-spacing: .05em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div class="sub">Weight Journal</div>
+    <h1>体重記録</h1>
+    <div class="goal">86kg → 目標 75kg</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="label">現在</div>
+      <div class="value" id="stat-current" style="color:#f59e0b">—<span class="unit">kg</span></div>
+    </div>
+    <div class="stat">
+      <div class="label">減量</div>
+      <div class="value" id="stat-lost" style="color:#34d399">—<span class="unit">kg</span></div>
+    </div>
+    <div class="stat">
+      <div class="label">残り</div>
+      <div class="value" id="stat-remaining" style="color:#e8e6e1">—<span class="unit">kg</span></div>
+    </div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-head"><span>進捗</span><span id="progress-pct">0%</span></div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  </div>
+
+  <div class="chart-wrap" id="chart-wrap" style="display:none">
+    <div class="chart-label">推移</div>
+    <svg id="chart-svg" width="100%" viewBox="0 0 340 140"></svg>
+  </div>
+
+  <div class="input-wrap">
+    <div class="input-date" id="today-label">TODAY</div>
+    <div class="input-row">
+      <input type="number" id="weight-input" placeholder="kg を入力" step="0.1">
+      <button id="save-btn" onclick="saveWeight()">記録</button>
+    </div>
+  </div>
+
+  <div class="sync-status" id="sync-status"></div>
+
+  <div class="history-wrap" id="history-wrap" style="display:none">
+    <div class="section-label">記録履歴</div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+
+  <div class="tips-wrap">
+    <div class="section-label">実践ポイント</div>
+    <div class="tip"><span class="tip-dot">○</span>夕食のご飯は今の7割に</div>
+    <div class="tip"><span class="tip-dot">○</span>筋トレ後に20分ウォーキング</div>
+    <div class="tip"><span class="tip-dot">○</span>スルメ・ナッツでおやつ管理</div>
+    <div class="tip"><span class="tip-dot">○</span>就寝前にプロテイン追加</div>
+  </div>
+
+</div>
+
+<script>
+const GAS_URL = "https://script.google.com/macros/s/AKfycbxtK_9QCxrs4KFn8wDxqgwtWZDEQsuvulXsjx5VyQS9CGDBcT7lMT1OnanhQpDZRVHS/exec";
+const START = 86, TARGET = 75;
+
+let records = [];
+
+const today = new Date().toISOString().slice(0, 10);
+document.getElementById("today-label").textContent = "TODAY — " + today;
+
+async function loadRecords() {
+  setSync("読み込み中…");
+  try {
+    const res = await fetch(GAS_URL + "?action=getAll");
+    const data = await res.json();
+    records = (data.records || []).sort((a, b) => a.date.localeCompare(b.date));
+    render();
+    setSync("最終同期: " + new Date().toLocaleTimeString("ja-JP"));
+  } catch (e) {
+    setSync("読み込みエラー。再読み込みしてください。");
+  }
+}
+
+async function saveWeight() {
+  const val = parseFloat(document.getElementById("weight-input").value);
+  if (isNaN(val) || val < 40 || val > 200) return;
+  const btn = document.getElementById("save-btn");
+  btn.textContent = "保存中…";
+  btn.disabled = true;
+  try {
+    await fetch(GAS_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "save", date: today, weight: val }),
+    });
+    document.getElementById("weight-input").value = "";
+    btn.textContent = "✓";
+    btn.classList.add("saved");
+    setTimeout(() => { btn.textContent = "記録"; btn.classList.remove("saved"); btn.disabled = false; }, 2000);
+    await loadRecords();
+  } catch (e) {
+    btn.textContent = "エラー";
+    setTimeout(() => { btn.textContent = "記録"; btn.disabled = false; }, 2000);
+  }
+}
+
+async function deleteRecord(date) {
+  if (!confirm(date + " の記録を削除しますか？")) return;
+  setSync("削除中…");
+  try {
+    await fetch(GAS_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "delete", date }),
+    });
+    await loadRecords();
+  } catch (e) {
+    setSync("削除エラー");
+  }
+}
+
+function render() {
+  const latest = records.length > 0 ? records[records.length - 1].w : null;
+  const lost = latest !== null ? START - latest : 0;
+  const remaining = latest !== null ? latest - TARGET : START - TARGET;
+  const progress = latest !== null ? Math.min(100, (lost / (START - TARGET)) * 100) : 0;
+
+  const cur = document.getElementById("stat-current");
+  cur.innerHTML = latest !== null ? `${latest}<span class="unit">kg</span>` : `—`;
+  cur.style.color = latest !== null && latest <= TARGET ? "#34d399" : "#f59e0b";
+
+  document.getElementById("stat-lost").innerHTML = lost > 0 ? `-${lost.toFixed(1)}<span class="unit">kg</span>` : `0<span class="unit">kg</span>`;
+  const remEl = document.getElementById("stat-remaining");
+  remEl.innerHTML = remaining > 0 ? `${remaining.toFixed(1)}<span class="unit">kg</span>` : `達成!`;
+  remEl.style.color = remaining <= 0 ? "#34d399" : "#e8e6e1";
+
+  document.getElementById("progress-pct").textContent = progress.toFixed(0) + "%";
+  document.getElementById("progress-fill").style.width = progress + "%";
+
+  renderChart();
+  renderHistory();
+}
+
+function renderChart() {
+  const pts = records.slice(-10);
+  const wrap = document.getElementById("chart-wrap");
+  if (pts.length < 2) { wrap.style.display = "none"; return; }
+  wrap.style.display = "block";
+
+  const W = 340, H = 140, pad = 28;
+  const minW = Math.min(...pts.map(r => r.w), TARGET) - 1;
+  const maxW = Math.max(...pts.map(r => r.w), START) + 1;
+  const xS = i => pad + (i / (pts.length - 1)) * (W - pad * 2);
+  const yS = w => pad + ((maxW - w) / (maxW - minW)) * (H - pad * 2);
+
+  const polyline = pts.map((r, i) => `${xS(i)},${yS(r.w)}`).join(" ");
+  const targetY = yS(TARGET);
+  const areaPts = `${xS(0)},${H - pad} ${polyline} ${xS(pts.length - 1)},${H - pad}`;
+
+  document.getElementById("chart-svg").innerHTML = `
+    <defs>
+      <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f59e0b"/>
+        <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <line x1="${pad}" y1="${targetY}" x2="${W - pad}" y2="${targetY}" stroke="#34d399" stroke-width="1" stroke-dasharray="4,3" opacity="0.5"/>
+    <polygon points="${areaPts}" fill="url(#ag)" opacity="0.3"/>
+    <polyline points="${polyline}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/>
+    ${pts.map((r, i) => `<circle cx="${xS(i)}" cy="${yS(r.w)}" r="3.5" fill="#f59e0b" stroke="#0f1117" stroke-width="1.5"/>`).join("")}
+    <text x="${W - pad + 2}" y="${targetY + 4}" font-size="8" fill="#34d399" opacity="0.7">目標</text>
+  `;
+}
+
+function renderHistory() {
+  const wrap = document.getElementById("history-wrap");
+  if (records.length === 0) { wrap.style.display = "none"; return; }
+  wrap.style.display = "block";
+
+  const list = document.getElementById("history-list");
+  const reversed = [...records].reverse();
+  list.innerHTML = reversed.map((r, i) => {
+    const prev = records[records.length - 2 - i];
+    const diff = prev ? r.w - prev.w : null;
+    const diffColor = diff === null ? "transparent" : diff < 0 ? "#34d399" : diff > 0 ? "#f87171" : "#6b7280";
+    const diffText = diff !== null ? (diff > 0 ? `+${diff.toFixed(1)}` : diff.toFixed(1)) : "—";
+    return `
+      <div class="history-row">
+        <span class="h-date">${r.date}</span>
+        <span class="h-weight">${r.w} kg</span>
+        <span class="h-diff" style="color:${diffColor}">${diffText}</span>
+        <button class="h-del" onclick="deleteRecord('${r.date}')">×</button>
+      </div>`;
+  }).join("");
+}
+
+function setSync(msg) {
+  document.getElementById("sync-status").textContent = msg;
+}
+
+document.getElementById("weight-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") saveWeight();
+});
+
+loadRecords();
+</script>
+</body>
+</html>
